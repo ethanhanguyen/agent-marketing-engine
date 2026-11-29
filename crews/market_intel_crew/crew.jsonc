@@ -27,7 +27,7 @@
     },
     {
       "name": "brief_task",
-      "description": "Synthesize everything into one market brief for {company}. Include: icp_summary, segments (from the company's own segment list), pain_points, competitors, keyword_opportunities (each with intent: informational|commercial|transactional, target_segment, rationale), and a voice_of_customer_summary in the customers' own words. Return ONLY a JSON object with keys: company, icp_summary, segments, pain_points, competitors, keyword_opportunities, voice_of_customer_summary.",
+      "description": "Synthesize everything into one market brief for {company}. Return ONLY a single valid JSON object (no markdown fences) with exactly these keys and shapes: company (string), icp_summary (string), segments (array of strings), pain_points (array of objects, each {\"source_url\": str, \"quote\": str, \"theme\": str, \"confidence\": \"high\"|\"medium\"|\"low\"} — use the verbatim quotes and their source URLs from the voice task), competitors (array of objects, each {\"name\": str, \"url\": str, \"positioning\": str, \"strengths\": [array of strings], \"weaknesses\": [array of strings]}), keyword_opportunities (array of objects, each {\"keyword\": str, \"intent\": \"informational\"|\"commercial\"|\"transactional\", \"target_segment\": str, \"rationale\": str}), and voice_of_customer_summary (string in the customers' own words).",
       "expected_output": "A single valid JSON object, no markdown fences, matching the MarketBrief schema.",
       "agent": "icp_definer",
       "context": ["research_task", "competitor_task", "voice_task"]

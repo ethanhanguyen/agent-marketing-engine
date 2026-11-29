@@ -40,6 +40,19 @@ from tools.store import store_get, store_set
 
 log = structlog.get_logger(__name__)
 
+
+def _structured(result: object, model: type):
+    """Unwrap Agent.kickoff(response_format=...) — CrewAI >= 1.15 returns a
+    LiteAgentOutput wrapper; older versions returned the parsed model directly."""
+    pydantic = getattr(result, "pydantic", None)
+    if isinstance(pydantic, model):
+        return pydantic
+    if isinstance(result, model):
+        return result
+    raw = getattr(result, "raw", None)
+    return model.model_validate_json(str(raw if raw is not None else result))
+
+
 _PRODUCTION_CREW_PATH = Path(__file__).parent.parent / "crews" / "production_crew" / "crew.jsonc"
 _STRATEGY_KEY = "strategy:latest"
 _METRICS_KEY_PREFIX = "metrics:"
@@ -69,7 +82,7 @@ def dry_run_receipt(asset: ContentAsset) -> DistributionReceipt | None:
     )
 
 
-@persist
+@persist()
 class EngineFlow(Flow[EngineFlowState]):
     # -- S3: planning (single agent, cheapest tier that does the job) ---------
     @start()
@@ -113,7 +126,8 @@ class EngineFlow(Flow[EngineFlowState]):
             "plus '?segment=<slug>' for segment-specific items."
             f"{steer_note}"
         )
-        calendar = planner.kickoff(prompt, response_format=ContentCalendar)
+        result = planner.kickoff(prompt, response_format=ContentCalendar)
+        calendar = _structured(result, ContentCalendar)
         self.state.calendar = calendar
         log.info(
             "engine_planned",
@@ -417,7 +431,7 @@ class EngineFlow(Flow[EngineFlowState]):
             "unmeasurable), an overall cycle_verdict, and 2-4 ranked experiments "
             "for the next cycle."
         )
-        performance = analyst.kickoff(prompt, response_format=PerformanceReport)
+        performance = _structured(analyst.kickoff(prompt, response_format=PerformanceReport), PerformanceReport)
         self.state.report = performance
         store_set(f"{_REPORT_KEY_PREFIX}{self.state.cycle}", performance.model_dump_json())
         get_recorder().record_event(

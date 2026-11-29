@@ -62,9 +62,13 @@ def parse_contract(raw: str, model: type[T], *, stage: str, run_id: str) -> T:
         log.warning("contract_parse_retry", stage=stage, run_id=run_id, model=model.__name__)
     llm = build_llm(tier="fast", temperature=0.0)
     repaired = llm.call(
-        "Convert this into a single valid JSON object for the schema below. "
+        "Convert this into a single valid JSON object that satisfies the JSON "
+        "schema below. Keep every source URL and verbatim quote; reshape values "
+        "into the required types (objects, arrays, enums) — do not drop fields. "
         "Return ONLY the JSON object, no commentary.\n\n"
-        f"Schema name: {model.__name__}\n\nRaw content:\n{raw[:8000]}"
+        f"Schema name: {model.__name__}\n\n"
+        f"JSON schema:\n{json.dumps(model.model_json_schema())[:4000]}\n\n"
+        f"Raw content:\n{raw[:6000]}"
     )
     try:
         parsed = model.model_validate_json(_extract_json_object(str(repaired)))

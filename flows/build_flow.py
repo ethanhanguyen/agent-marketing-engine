@@ -26,7 +26,7 @@ _STRATEGY_CREW = Path(__file__).parent.parent / "crews" / "strategy_crew" / "cre
 _STRATEGY_KEY = "strategy:latest"
 
 
-@persist
+@persist()
 class BuildFlow(Flow[BuildFlowState]):
     @start()
     def prepare(self) -> dict[str, str]:
@@ -123,7 +123,7 @@ class BuildFlow(Flow[BuildFlowState]):
         return payload
 
     @listen("end_unapproved")
-    def end_unapproved(self) -> str:
+    def end_not_approved(self) -> str:
         log.info("build_flow_ended_unapproved", run_id=self.state.id)
         return "strategy not approved — nothing stored"
 

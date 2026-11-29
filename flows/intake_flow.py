@@ -35,7 +35,7 @@ def _slugify(name: str) -> str:
     return slug
 
 
-@persist
+@persist()
 class IntakeFlow(Flow[IntakeFlowState]):
     @start()
     def prepare(self) -> dict[str, str]:
@@ -137,7 +137,7 @@ class IntakeFlow(Flow[IntakeFlowState]):
         return f"pack '{self.state.company_slug}' onboarded: set AF_COMPANY_SLUG={self.state.company_slug}"
 
     @listen("end_unapproved")
-    def end_unapproved(self) -> str:
+    def end_not_approved(self) -> str:
         log.info("intake_ended_unapproved", run_id=self.state.id)
         return "pack draft rejected — nothing written"
 
