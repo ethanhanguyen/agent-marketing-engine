@@ -1,0 +1,50 @@
+{
+  // Stage 4 — Content production. One kickoff per calendar item (fan-out at flow level).
+  // Output contract: pillar body + ReviewVerdict + derivatives (parsed by engine_flow).
+  // Company voice/facts arrive via placeholders from the active company pack.
+  "name": "production_crew",
+  "agents": ["copywriter", "seo_optimizer", "repurposer", "editor"],
+  "tasks": [
+    {
+      "name": "write_task",
+      "description": "Write the '{asset_title}' asset ({asset_type}) for channel {channel}, segment '{segment}', targeting keyword '{keyword}'. Follow the voice rules and CTA rules exactly. Build the CTA with the link builder tool for segment '{segment}' (source tag: '{source_tag}').\n\nCompany profile:\n{company_profile}\n\nVoice rules:\n{voice_rules}\n\nProof points (the only citable figures):\n{proof_points}",
+      "expected_output": "The finished asset in markdown, including meta title and meta description lines at the top ('Meta title:' / 'Meta description:'), and the exact CTA URL produced by the tool.",
+      "agent": "copywriter"
+    },
+    {
+      "name": "optimize_task",
+      "description": "Apply the SEO checklist to the draft: keyword placement, meta length, FAQ section with real People-Also-Ask phrasing, scannable structure, one CTA link. Keep every claim honest — optimize placement, never inflate claims.",
+      "expected_output": "The optimized asset in the same format, with a short bullet list of SEO changes made.",
+      "agent": "seo_optimizer",
+      "context": ["write_task"]
+    },
+    {
+      "name": "repurpose_task",
+      "description": "Create {repurpose_count} derivatives of the optimized asset: 3 for the primary social channel, 1 thread opener, 1 short email, 1 observation post. Each derivative follows the channel format rules and carries the same segment CTA URL. Number them and label the channel for each.",
+      "expected_output": "Numbered derivatives, each starting with 'CHANNEL: <channel>' on its own line.",
+      "agent": "repurposer",
+      "context": ["optimize_task"]
+    },
+    {
+      "name": "qa_task",
+      "description": "Review the optimized asset and all derivatives against the voice, CTA, and honesty rules. Return ONLY one JSON object combining the corrected package and your verdict: {\"passed\": true|false, \"reasons\": [\"<asset>: <exact fix>\", ...], \"pillar\": {\"title\", \"channel\", \"segment\", \"body\", \"meta_title\", \"meta_description\", \"cta_url\"}, \"derivatives\": [{\"title\", \"channel\", \"segment\", \"body\", \"meta_title\", \"meta_description\", \"cta_url\"}]}. Copy asset content verbatim into the JSON (apply your fixes if failing); no markdown fences, no commentary outside the JSON.\n\nProof points (the only citable figures):\n{proof_points}\n\nVoice rules:\n{voice_rules}",
+      "expected_output": "A single valid JSON object with keys: passed, reasons, pillar, derivatives.",
+      "agent": "editor",
+      "context": ["optimize_task", "repurpose_task"]
+    }
+  ],
+  "process": "sequential",
+  "verbose": true,
+  "inputs": {
+    "asset_title": "",
+    "asset_type": "pillar_post",
+    "channel": "blog",
+    "segment": "all",
+    "keyword": "",
+    "source_tag": "content-engine",
+    "repurpose_count": 6,
+    "company_profile": "",
+    "voice_rules": "",
+    "proof_points": ""
+  }
+}

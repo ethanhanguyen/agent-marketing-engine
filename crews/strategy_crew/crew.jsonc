@@ -1,0 +1,40 @@
+{
+  // Stage 2 — Strategy & positioning. Quarterly, human-paced.
+  // Output contract: StrategyDoc (src/foundation/state.py) — blocked at GATE-1 until approved.
+  // Company facts arrive via {company_profile}/{proof_points} placeholders from the pack.
+  "name": "strategy_crew",
+  "agents": ["strategist", "messaging_architect", "brand_guardian"],
+  "tasks": [
+    {
+      "name": "positioning_task",
+      "description": "Using the market brief and the company facts below, write the positioning for {company}: one positioning statement, the primary ICP, a channel mix ranked by expected ROI for its audience, and the top 5 objections with honest responses. Ground every choice in the brief's evidence.\n\nCompany profile:\n{company_profile}\n\nOffer: {offer_description}",
+      "expected_output": "Positioning statement, primary ICP paragraph, ranked channel list, objection/response pairs.",
+      "agent": "strategist",
+      "context": []
+    },
+    {
+      "name": "messaging_task",
+      "description": "Turn the positioning into 3-5 messaging pillars for {company}. Each pillar: name, one-sentence claim, proof (must trace to the company's documented proof points — never invent figures), and a CTA. Return ONLY a JSON object with keys: positioning_statement, primary_icp, messaging_pillars (array of {name, claim, proof, cta}), channel_mix (array of strings), objection_responses (array of strings).",
+      "expected_output": "A single valid JSON object, no markdown fences, matching the StrategyDoc schema.",
+      "agent": "messaging_architect",
+      "context": ["positioning_task"]
+    },
+    {
+      "name": "guardian_task",
+      "description": "Review the strategy JSON for {company} against the company's proof points and CTA rules: (1) any claim not supported by the documented proof points — replace it with the honest qualitative phrasing; (2) hype language — remove it; (3) CTA correctness — every CTA must be the company's primary offer: '{cta_label}' at {cta_base_url}. Apply fixes in place. Return the corrected JSON object only.\n\nProof points (the only citable figures):\n{proof_points}",
+      "expected_output": "The final, corrected StrategyDoc JSON object, no fences, no commentary.",
+      "agent": "brand_guardian",
+      "context": ["messaging_task"]
+    }
+  ],
+  "process": "sequential",
+  "verbose": true,
+  "inputs": {
+    "company": "",
+    "company_profile": "",
+    "proof_points": "",
+    "offer_description": "",
+    "cta_label": "",
+    "cta_base_url": ""
+  }
+}

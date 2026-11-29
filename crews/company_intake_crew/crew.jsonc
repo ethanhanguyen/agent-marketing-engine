@@ -1,0 +1,27 @@
+{
+  // Onboarding — turns a business's site/text into a company pack draft.
+  // Output contract: PackDraft (src/foundation/state.py) — human-approved (GATE-0) before files are written.
+  "name": "company_intake_crew",
+  "agents": ["site_reader", "company_analyst"],
+  "tasks": [
+    {
+      "name": "read_site_task",
+      "description": "Read the business's website at {website_url} (and any pages it links to about services, pricing, guarantees, and audiences). Record what the business actually offers, who it serves, its promises, and every concrete figure it publishes. If pasted text is provided instead, work from that text: {source_text}",
+      "expected_output": "Structured notes: offer, audiences/segments, promises, published figures (each with the page URL it came from), tone observations.",
+      "agent": "site_reader"
+    },
+    {
+      "name": "pack_draft_task",
+      "description": "Turn the notes into a company pack draft with four markdown documents: (1) profile.md — who the business is, positioning, primary offer (with CTA label + path), method, trust signals, honesty rules; (2) segments.md — a markdown table with a first-column Slug (lowercase-hyphenated), Segment, figures, and Angle columns; (3) proof_points.md — the ONLY figures content may cite, each traced to its source page, plus forbidden phrasings; (4) skills/brand_voice.md — voice rules with front-matter (name, description) and a self-check section. Return ONLY a JSON object with keys: company_name, website_url, cta_label, cta_path, offer_description, profile_markdown, segments_markdown, proof_points_markdown, brand_voice_markdown. Never invent a figure not present in the notes.",
+      "expected_output": "A single valid JSON object, no markdown fences, matching the PackDraft schema.",
+      "agent": "company_analyst",
+      "context": ["read_site_task"]
+    }
+  ],
+  "process": "sequential",
+  "verbose": true,
+  "inputs": {
+    "website_url": "",
+    "source_text": ""
+  }
+}

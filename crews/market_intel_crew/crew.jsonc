@@ -1,0 +1,43 @@
+{
+  // Stage 1 — Market intelligence. Episodic (monthly / at cycle start).
+  // Output contract: MarketBrief (src/foundation/state.py) — parsed by build_flow.
+  // Company context comes from the active company pack + settings via inputs.
+  "name": "market_intel_crew",
+  "agents": ["market_researcher", "competitor_analyst", "voice_analyst", "icp_definer"],
+  "tasks": [
+    {
+      "name": "research_task",
+      "description": "Research the market for {company} ({website_url}) — {offer_description}. Find current demand signals: what the target customers search for, what they complain about with existing solutions, and recent market news. Use the search tool; cite the source URL for every claim.",
+      "expected_output": "Numbered list of findings, each with source URL on the same line.",
+      "agent": "market_researcher"
+    },
+    {
+      "name": "competitor_task",
+      "description": "Identify the top 3-5 competitors of {company} in its market. For each: visit their site with available tools and record their positioning, strengths, and weaknesses. Cite each competitor's URL.",
+      "expected_output": "JSON array of competitor objects with name, url, positioning, strengths[], weaknesses[].",
+      "agent": "competitor_analyst",
+      "context": ["research_task"]
+    },
+    {
+      "name": "voice_task",
+      "description": "Mine voice-of-customer language: find forum posts, review snippets, and social posts where {company}'s target customers describe the pain {offer_description} removes, or being burned by alternatives. Capture verbatim quotes with source URLs.",
+      "expected_output": "JSON array of pain-point objects with source_url, quote, theme, confidence (high|medium|low).",
+      "agent": "voice_analyst",
+      "context": ["research_task"]
+    },
+    {
+      "name": "brief_task",
+      "description": "Synthesize everything into one market brief for {company}. Include: icp_summary, segments (from the company's own segment list), pain_points, competitors, keyword_opportunities (each with intent: informational|commercial|transactional, target_segment, rationale), and a voice_of_customer_summary in the customers' own words. Return ONLY a JSON object with keys: company, icp_summary, segments, pain_points, competitors, keyword_opportunities, voice_of_customer_summary.",
+      "expected_output": "A single valid JSON object, no markdown fences, matching the MarketBrief schema.",
+      "agent": "icp_definer",
+      "context": ["research_task", "competitor_task", "voice_task"]
+    }
+  ],
+  "process": "sequential",
+  "verbose": true,
+  "inputs": {
+    "company": "",
+    "website_url": "",
+    "offer_description": ""
+  }
+}
