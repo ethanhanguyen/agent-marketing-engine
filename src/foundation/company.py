@@ -27,6 +27,7 @@ from foundation.settings import get_settings
 log = structlog.get_logger(__name__)
 
 _REQUIRED_FILES = ("profile.md", "segments.md", "proof_points.md")
+_GOALS_FILE = "goals.md"  # optional: owner-owned targets; validated when present
 _REQUIRED_PACK_SKILLS = ("skills/brand_voice/SKILL.md",)
 
 _SEGMENT_ROW = re.compile(r"^\|\s*`?([a-z0-9-]+)`?\s*\|", re.MULTILINE)
@@ -47,6 +48,7 @@ class CompanyPack:
     profile_path: Path
     segments_path: Path
     proof_points_path: Path
+    goals_path: Path | None     # None when the pack declares no goals
     skills_path: Path          # pack skills directory (CrewAI search path)
     brand_voice_path: Path
     segments: tuple[str, ...] = field(default=())
@@ -68,6 +70,13 @@ class CompanyPack:
     @property
     def brand_voice(self) -> str:
         return self.read(self.brand_voice_path)
+
+    @property
+    def goals_markdown(self) -> str:
+        """Owner-owned targets. Empty string when the pack declares none."""
+        if self.goals_path is None:
+            return ""
+        return self.read(self.goals_path)
 
 
 def companies_root() -> Path:
@@ -116,12 +125,19 @@ def load_company_pack(slug: str | None = None) -> CompanyPack:
             f"data/companies/{_TEMPLATE_SLUG} as a starting point."
         )
     segments = parse_segments((root / "segments.md").read_text(), slug=active)
+    goals_path = root / _GOALS_FILE
+    if goals_path.exists() and not goals_path.read_text().strip():
+        raise CompanyPackError(
+            f"Pack '{active}': {goals_path.name} exists but is empty — delete it or "
+            "write the owner's goals (goal / KPI / target / measurement)"
+        )
     pack = CompanyPack(
         slug=active,
         root=root,
         profile_path=root / "profile.md",
         segments_path=root / "segments.md",
         proof_points_path=root / "proof_points.md",
+        goals_path=goals_path if goals_path.exists() else None,
         skills_path=root / "skills",
         brand_voice_path=root / "skills" / "brand_voice" / "SKILL.md",
         segments=segments,

@@ -56,7 +56,14 @@ AF_OFFER_DESCRIPTION=One paragraph on the primary offer.
 (No site handy? Skip this — the fictional `company_template/` pack runs the
 engine with zero setup.)
 
-## 4. Strategy (quarterly)
+## 4. Goals (owner-owned)
+
+Write your marketing targets into `data/companies/<slug>/goals.md` — one row
+per goal: Goal | KPI | Target | Measurement. The analyst scores every cycle
+against these and the steer router steers the next calendar from the verdict.
+See `company_template/goals.md` for the format.
+
+## 5. Strategy (quarterly)
 
 ```bash
 uv run foundation run-flow flows/build_flow.py
@@ -64,15 +71,17 @@ uv run foundation run-flow flows/build_flow.py
 
 Market intel → strategy → human approval gate (approve in the admin console).
 
-## 5. The weekly engine
+## 6. The weekly engine
 
 ```bash
 uv run foundation run-flow flows/engine_flow.py
 ```
 
-Planning, production with bounded review, dry-run publishing, analytics.
+Planning, production with bounded review, dry-run publishing, goal scoring,
+and steering: a `needs_adjustment` verdict steers the next calendar; strategy
+refresh stays a human decision (re-run build flow, approve GATE-1).
 
-## 6. Observability (optional but recommended)
+## 7. Observability (optional but recommended)
 
 ```bash
 docker compose up -d jaeger
@@ -81,7 +90,7 @@ uv run foundation run-flow flows/engine_flow.py
 open http://localhost:16686     # full span tree of your run
 ```
 
-## 7. Admin console
+## 8. Admin console
 
 ```bash
 uv run foundation serve-admin   # http://127.0.0.1:8600
@@ -90,10 +99,10 @@ uv run foundation serve-admin   # http://127.0.0.1:8600
 Runs history, tool-failure feed, approval queue (GATE-0 pack, GATE-1 strategy,
 GATE-2 publish), kill-switch for running jobs.
 
-## 8. Build your own
+## 9. Build your own
 
 1. Read [PATTERNS.md](PATTERNS.md) for the decision tree.
 2. Find your situation in [SCENARIOS.md](SCENARIOS.md) and copy the mapped
-   scaffold (rows 17–21 are the marketing pipeline itself).
+   scaffold (rows 17–23 are the marketing pipeline itself).
 3. Follow the hard rules in [../AGENTS.md](../AGENTS.md).
 4. `uv run foundation validate && uv run pytest` before declaring done.

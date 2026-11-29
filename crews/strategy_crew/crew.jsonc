@@ -7,14 +7,14 @@
   "tasks": [
     {
       "name": "positioning_task",
-      "description": "Using the market brief and the company facts below, write the positioning for {company}: one positioning statement, the primary ICP, a channel mix ranked by expected ROI for its audience, and the top 5 objections with honest responses. Ground every choice in the brief's evidence.\n\nCompany profile:\n{company_profile}\n\nOffer: {offer_description}",
+      "description": "Using the market brief and the company facts below, write the positioning for {company}: one positioning statement, the primary ICP, a channel mix ranked by expected ROI for its audience, and the top 5 objections with honest responses. Ground every choice in the brief's evidence.\n\nCompany profile:\n{company_profile}\n\nOffer: {offer_description}\n\nOwner's marketing goals (the strategy must serve these):\n{goals_markdown}",
       "expected_output": "Positioning statement, primary ICP paragraph, ranked channel list, objection/response pairs.",
       "agent": "strategist",
       "context": []
     },
     {
       "name": "messaging_task",
-      "description": "Turn the positioning into 3-5 messaging pillars for {company}. Each pillar: name, one-sentence claim, proof (must trace to the company's documented proof points — never invent figures), and a CTA. Return ONLY a JSON object with keys: positioning_statement, primary_icp, messaging_pillars (array of {name, claim, proof, cta}), channel_mix (array of strings), objection_responses (array of strings).",
+      "description": "Turn the positioning into 3-5 messaging pillars for {company}, each pillar explicitly serving at least one of the owner's goals. Each pillar: name, one-sentence claim, proof (must trace to the company's documented proof points — never invent figures), and a CTA. Return ONLY a JSON object with keys: positioning_statement, primary_icp, messaging_pillars (array of {name, claim, proof, cta}), channel_mix (array of strings), objection_responses (array of strings), goals (array of {name, kpi, target, measurement} — copy the owner's goals verbatim from the input).",
       "expected_output": "A single valid JSON object, no markdown fences, matching the StrategyDoc schema.",
       "agent": "messaging_architect",
       "context": ["positioning_task"]
@@ -33,6 +33,7 @@
     "company": "",
     "company_profile": "",
     "proof_points": "",
+    "goals_markdown": "",
     "offer_description": "",
     "cta_label": "",
     "cta_base_url": ""

@@ -29,6 +29,7 @@ marketing pipeline, built from those primitives.
 | 20 | Durable scratch state for flows | generic store tool | `tools/store.py` | namespaced keys, `store_set/get/list` |
 | 21 | Honest-claims marketing content | brand guardrail + proof sheet | `crews/strategy_crew/agents/brand_guardian.jsonc` + pack `proof_points.md` | forbidden-phrasings enforcement |
 | 22 | Onboard a new business | intake crew + pack + HITL gate | `flows/intake_flow.py` | site/text → PackDraft → GATE-0 → `data/companies/<slug>/` |
+| 23 | Goal-driven cycle steering | owner goals → analyst scoring → steer router | `flows/engine_flow.py::route_cycle` + pack `goals.md` | `needs_adjustment` steers the next calendar; strategy refresh stays human-owned |
 
 ## Adding a new scenario
 

@@ -13,6 +13,29 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
+# Objective-driven loop contracts (mirrors foundation reference models)
+# ---------------------------------------------------------------------------
+
+
+class Goal(BaseModel):
+    """One business objective the loop is evaluated against. Owner-owned input."""
+
+    name: str
+    kpi: str                    # the measurable, e.g. "weekly signups"
+    target: str                 # human-phrased target, e.g. ">=20/week"
+    measurement: str            # where the number comes from
+
+
+class GoalStatus(BaseModel):
+    """One goal's actual-vs-target reading for a cycle."""
+
+    goal: str
+    kpi: str
+    actual: str                 # "" when unmeasurable this cycle
+    target: str
+    status: str = Field(pattern="^(on_track|off_track|no_data)$")
+
+# ---------------------------------------------------------------------------
 # Stage 1 — Market intelligence
 # ---------------------------------------------------------------------------
 
@@ -73,6 +96,7 @@ class StrategyDoc(BaseModel):
     messaging_pillars: list[MessagingPillar] = Field(default_factory=list)
     channel_mix: list[str] = Field(default_factory=list)
     objection_responses: list[str] = Field(default_factory=list)
+    goals: list[Goal] = Field(default_factory=list)
     approved: bool | None = None
     approval_id: str | None = None
 
@@ -182,6 +206,11 @@ class PerformanceReport(BaseModel):
     period: str
     summary: str
     kpis: dict[str, str] = Field(default_factory=dict)
+    goal_statuses: list[GoalStatus] = Field(default_factory=list)
+    cycle_verdict: str = Field(
+        default="insufficient_data",
+        pattern="^(on_track|needs_adjustment|insufficient_data)$",
+    )
     experiments: list[Experiment] = Field(default_factory=list)
 
 

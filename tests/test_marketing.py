@@ -362,6 +362,61 @@ def test_flow_states_import() -> None:
         spec.loader.exec_module(module)  # builds classes, no kickoff
 
 
+def test_goal_contracts() -> None:
+    from pydantic import ValidationError
+
+    from foundation.state import Goal, GoalStatus, PerformanceReport
+
+    goals = [Goal(name="Signups", kpi="weekly signups", target=">=20/week", measurement="form backend")]
+    status = GoalStatus(
+        goal=goals[0].name, kpi="weekly signups", actual="12",
+        target=">=20/week", status="off_track",
+    )
+    assert status.status == "off_track"
+    with pytest.raises(ValidationError):
+        GoalStatus(goal="g", kpi="k", actual="", target="t", status="maybe")
+    report = PerformanceReport(period="2026-W49", summary="s", cycle_verdict="needs_adjustment")
+    assert report.cycle_verdict == "needs_adjustment"  # explicit verdicts, no silent default drift
+    assert PerformanceReport(period="p", summary="s").cycle_verdict == "insufficient_data"
+
+
+def test_pack_goals_loading() -> None:
+    from foundation.company import load_company_pack
+
+    pack = load_company_pack("_template_company")
+    assert pack.goals_path is not None and pack.goals_path.exists()
+    assert "booked quotes" in pack.goals_markdown
+
+
+def test_pack_empty_goals_fail_loudly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from foundation.company import CompanyPackError, load_company_pack
+    from foundation.settings import get_settings
+
+    root = tmp_path / "emptygoals"
+    (root / "skills/brand_voice").mkdir(parents=True)
+    (root / "profile.md").write_text("x")
+    (root / "segments.md").write_text("| Slug | S | F | A |\n|---|---|---|---|\n| residential | x | y | z |")
+    (root / "proof_points.md").write_text("x")
+    (root / "goals.md").write_text("  \n")
+    (root / "skills/brand_voice/SKILL.md").write_text("x")
+    monkeypatch.setenv("AF_COMPANIES_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(CompanyPackError, match="goals.md exists but is empty"):
+            load_company_pack("emptygoals")
+    finally:
+        get_settings.cache_clear()
+
+
+def test_strategy_crew_wires_goals() -> None:
+    from foundation import jsonc
+
+    config = jsonc.load(Path("crews/strategy_crew/crew.jsonc"))
+    description = json.dumps(config["tasks"])
+    assert "{goals_markdown}" in description
+    assert "goals (array of {name, kpi, target, measurement}" in description
+
+
 # ---------------------------------------------------------------------------
 # Crew configs (structural)
 # ---------------------------------------------------------------------------

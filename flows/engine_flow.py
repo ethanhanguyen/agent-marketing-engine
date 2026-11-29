@@ -93,19 +93,35 @@ class EngineFlow(Flow[EngineFlowState]):
         from flows.helpers import company_inputs
 
         company = company_inputs()
+        steer_note = ""
+        if self.state.report is not None and self.state.report.cycle_verdict == "needs_adjustment":
+            steer_note = (
+                "\n\nSTEERING: last cycle was off-track. The performance report and "
+                "its ranked experiments follow — weight the calendar toward them.\n"
+                f"{self.state.report.model_dump_json()[:4000]}"
+            )
         prompt = (
             f"Approved strategy:\n{strategy_json}\n\n"
             f"Company profile:\n{company['company_profile'][:2500]}\n\n"
+            f"Owner's marketing goals (prioritize items that serve these):\n"
+            f"{company['goals_markdown'][:2000]}\n\n"
             f"Plan the content calendar for cycle {self.state.cycle} for "
             f"{company['company']}. "
             f"Produce 4-6 items across channels blog/linkedin/email, one pillar post, "
             "each item targeting a segment from the strategy and a keyword with "
             "search demand. cta_path is the path portion of the company's CTA URL "
             "plus '?segment=<slug>' for segment-specific items."
+            f"{steer_note}"
         )
         calendar = planner.kickoff(prompt, response_format=ContentCalendar)
         self.state.calendar = calendar
-        log.info("engine_planned", cycle=self.state.cycle, items=len(calendar.items))
+        log.info(
+            "engine_planned",
+            cycle=self.state.cycle,
+            items=len(calendar.items),
+            steered=self.state.report is not None
+            and self.state.report.cycle_verdict == "needs_adjustment",
+        )
         store_set(f"calendar:{self.state.cycle}", calendar.model_dump_json())
         return calendar.model_dump_json()
 
@@ -359,32 +375,47 @@ class EngineFlow(Flow[EngineFlowState]):
     @listen(publish)
     def report(self, published: str) -> str:
         ensure_not_cancelled(self.state.id)
+        from flows.helpers import company_inputs
         from foundation.events import get_recorder
-        from foundation.settings import get_settings
 
-        settings = get_settings()
+        company = company_inputs()
+        goals_block = (
+            company["goals_markdown"]
+            or "(the pack declares no goals — report KPIs without goal scoring)"
+        )
         metrics = store_get(f"{_METRICS_KEY_PREFIX}{self.state.cycle}") or ""
         receipts_summary = "\n".join(
             f"- {r.channel}: {r.status} ({r.detail})" for r in self.state.receipts
         ) or "no receipts this cycle"
         analyst = Agent(
             role="Performance Analyst",
-            goal="Turn receipts and metrics into an honest performance report with ranked experiments.",
+            goal=(
+                "Score the cycle against the owner's goals and produce an honest "
+                "report with ranked experiments."
+            ),
             backstory=(
-                "You report what the numbers actually show, never inflate, and you "
+                "You report what the numbers actually show, never inflate. You "
+                "score each goal's actual against its target as on_track, "
+                "off_track, or no_data, and set cycle_verdict to on_track when "
+                "scored goals are met, needs_adjustment when any scored goal "
+                "misses, insufficient_data when nothing was measurable. You "
                 "propose experiments that are cheap to run next cycle."
             ),
             llm=build_llm(tier="fast"),
             verbose=True,
         )
         prompt = (
-            f"Cycle: {self.state.cycle}. Company: {settings.company_name}.\n"
-            f"Analytics source: {settings.analytics_source}.\n"
+            f"Cycle: {self.state.cycle}. Company: {company['company']}.\n"
+            f"Analytics source: {company['cta_base_url'] and 'configured'} / "
+            f"receipts below.\n"
+            f"Owner's goals (score each one):\n{goals_block[:2500]}\n\n"
             f"Metrics input (may be empty):\n{metrics[:4000]}\n\n"
             f"Distribution receipts:\n{receipts_summary[:4000]}\n\n"
             "Write the performance report: period summary, KPIs you can actually "
-            "support from the inputs (mark unavailable ones as 'no data'), and 2-4 "
-            "ranked experiments for the next cycle."
+            "support from the inputs (mark unavailable ones as 'no data'), a "
+            "goal_statuses entry per owner goal (actual '' and status no_data when "
+            "unmeasurable), an overall cycle_verdict, and 2-4 ranked experiments "
+            "for the next cycle."
         )
         performance = analyst.kickoff(prompt, response_format=PerformanceReport)
         self.state.report = performance
@@ -392,19 +423,76 @@ class EngineFlow(Flow[EngineFlowState]):
         get_recorder().record_event(
             self.state.id,
             "cycle_reported",
-            {"cycle": self.state.cycle, "experiments": len(performance.experiments)},
+            {
+                "cycle": self.state.cycle,
+                "experiments": len(performance.experiments),
+                "cycle_verdict": performance.cycle_verdict,
+                "goals_scored": sum(
+                    1 for g in performance.goal_statuses if g.status != "no_data"
+                ),
+            },
         )
-        log.info("engine_reported", cycle=self.state.cycle, experiments=len(performance.experiments))
+        log.info(
+            "engine_reported",
+            cycle=self.state.cycle,
+            cycle_verdict=performance.cycle_verdict,
+            experiments=len(performance.experiments),
+        )
         return performance.model_dump_json()
 
     @router(report)
-    def route_cycle(self) -> Literal["cycle_complete"]:
-        return "cycle_complete"
+    def route_cycle(self) -> Literal["on_track", "needs_adjustment", "insufficient_data"]:
+        verdict = self.state.report.cycle_verdict if self.state.report else "insufficient_data"
+        log.info("engine_steering", verdict=verdict, cycle=self.state.cycle)
+        if verdict == "needs_adjustment":
+            from foundation.events import get_recorder
 
-    @listen("cycle_complete")
-    def finish(self) -> str:
-        log.info("engine_finished", cycle=self.state.cycle)
-        return f"cycle {self.state.cycle} complete: {len(self.state.receipts)} receipts"
+            get_recorder().record_event(
+                self.state.id,
+                "cycle_steering",
+                {
+                    "cycle": self.state.cycle,
+                    "action": "next planner prompt carries the report + experiments",
+                },
+            )
+        if verdict == "insufficient_data":
+            from foundation.events import get_recorder
+
+            get_recorder().record_event(
+                self.state.id,
+                "cycle_steering",
+                {
+                    "cycle": self.state.cycle,
+                    "action": "fix measurement — wire the store key 'metrics:<cycle>' "
+                    "or AF_ANALYTICS_SOURCE before trusting engine output",
+                },
+            )
+        return verdict
+
+    @listen("on_track")
+    def finish_on_track(self) -> str:
+        return self._finish("on track")
+
+    @listen("needs_adjustment")
+    def finish_needs_adjustment(self) -> str:
+        return self._finish("needs adjustment — next cycle's calendar will be steered")
+
+    @listen("insufficient_data")
+    def finish_insufficient_data(self) -> str:
+        return self._finish("insufficient data — fix measurement inputs")
+
+    def _finish(self, note: str) -> str:
+        ensure_not_cancelled(self.state.id)
+        log.info("engine_finished", cycle=self.state.cycle, verdict=note)
+
+        if self.state.report is not None and self.state.report.cycle_verdict == "needs_adjustment":
+            log.warning(
+                "engine_strategy_refresh_recommended",
+                cycle=self.state.cycle,
+                hint="Strategy changes are human-owned: review the report, then "
+                "re-run flows/build_flow.py and approve GATE-1",
+            )
+        return f"cycle {self.state.cycle} complete ({note}): {len(self.state.receipts)} receipts"
 
 
 def kickoff(cycle: str = "", calendar_filter: str = "") -> str:

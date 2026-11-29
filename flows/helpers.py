@@ -125,6 +125,7 @@ def company_inputs() -> dict[str, str]:
         "company_profile": pack.profile,
         "proof_points": pack.proof_points,
         "voice_rules": pack.brand_voice,
+        "goals_markdown": pack.goals_markdown,
         "offer_description": settings.offer_description,
         "cta_label": settings.cta_label,
         "cta_base_url": settings.cta_base_url,
@@ -133,6 +134,7 @@ def company_inputs() -> dict[str, str]:
         "company_inputs_built",
         slug=pack.slug,
         profile_chars=len(inputs["company_profile"]),
+        has_goals=bool(inputs["goals_markdown"]),
         cta=bool(settings.cta_base_url),
     )
     return inputs

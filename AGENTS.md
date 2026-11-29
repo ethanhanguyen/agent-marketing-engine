@@ -72,11 +72,15 @@ crew configs.
    active pack's `proof_points.md`, phrased as typical ranges. CTAs are built
    only via `custom:cta_link_builder` — never typed by hand. The brand guardian
    and QA editor exist to enforce this; do not weaken their tasks.
-8. **Tests are offline.** No LLM/network in CI. Crews are validated by config
+8. **Goals are owner-owned.** `goals.md` targets are business decisions, never
+   agent inventions: intake may draft, humans decide. The analyst scores
+   against them; the steer router branches on the verdict; strategy refresh
+   (re-running build flow) stays a human action.
+9. **Tests are offline.** No LLM/network in CI. Crews are validated by config
    parsing; flows by import; tools against unset-config paths + mocks.
-9. **Dry-run stays the default.** `AF_PUBLISH_DRY_RUN=true` until the operator
+10. **Dry-run stays the default.** `AF_PUBLISH_DRY_RUN=true` until the operator
    deliberately flips it; `AF_AUTO_PUBLISH` stays `false` until sustained trust.
-10. **Intake never overwrites.** An existing company pack blocks intake — new
+11. **Intake never overwrites.** An existing company pack blocks intake — new
     slug or deliberate manual deletion.
 
 ## Workflow

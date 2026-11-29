@@ -32,18 +32,21 @@ Set `AF_COMPANY_SLUG=<slug>` and the entire engine runs that business.
 
 ```
 FLOW A: build_flow.py (quarterly, human-paced)
-  market_intel_crew ──► MarketBrief ──► strategy_crew ──► StrategyDoc
+  market_intel_crew ──► MarketBrief ──► strategy_crew ──► StrategyDoc (+ goals)
                                               └──► ◆ GATE-1: human approval (admin console)
                                                      approved ──► stored as "strategy:latest"
 
 FLOW B: engine_flow.py (weekly cron; single-asset mode via calendar_filter)
-  planner agent ──► ContentCalendar
+  planner agent ──► ContentCalendar (steered by last cycle's report)
         ──► production crew per item (copywriter → seo_optimizer → repurposer → editor)
         ──► review router: pass │ regenerate (≤ AF_MAX_REGENERATIONS, verdict-as-context)
         │                    │ fail ≥ cap ──► flagged for human, recorded
         ──► ◆ GATE-2: publish approval (skipped when AF_AUTO_PUBLISH=true)
         ──► publish (AF_PUBLISH_DRY_RUN=true by default — receipts only)
-        ──► analyst agent ──► PerformanceReport ──► feeds the next calendar
+        ──► analyst agent ──► PerformanceReport: goals scored vs targets
+        ──► ◆ steer router: on_track → continue │ needs_adjustment → next calendar
+              is steered by the report + experiments │ insufficient_data → fix
+              measurement first. Strategy refresh stays a human decision.
 ```
 
 Every arrow is a validated Pydantic contract (`src/foundation/state.py`):
@@ -58,6 +61,7 @@ boundary — never three stages later.
 | `profile.md` | who the business is, positioning, primary offer, trust signals, honesty rules | intake crew → human edit |
 | `segments.md` | audience segments (slug table) + per-segment figures | intake crew → human edit |
 | `proof_points.md` | **the only figures content may cite** + forbidden phrasings | intake crew → human edit |
+| `goals.md` | **owner-owned marketing goals** (goal / KPI / target / measurement) — the analyst scores every cycle against them and the steer router branches on the verdict | the owner (intake can draft; humans decide targets) |
 | `skills/brand_voice/SKILL.md` | voice rules, injected into every writing agent | intake crew → human edit |
 
 Packs live under `AF_COMPANIES_DIR` (default `./data/companies`, gitignored).
@@ -99,6 +103,83 @@ copy-me scaffold.
 | `mcp/servers.jsonc` | MCP catalog — playwright enabled; linkedin/Buffer/Resend/Slack gated on keys |
 | `admin/` | Runs, failures, approval queue, kill-switch |
 | `tests/` | 60+ offline tests — no LLM/network in CI |
+
+## Setup, step by step
+
+**1. Prerequisites**: Python 3.10–3.13, [uv](https://docs.astral.sh/uv/), an
+LLM key (any provider in the matrix below), optionally a Serper key for live
+search.
+
+**2. Install + configure**:
+
+```bash
+uv sync
+cp .env.example .env
+```
+
+Then edit `.env` — one provider block (Vercel AI Gateway example):
+
+```
+AF_LLM_MODEL=openai/<gateway-model-id>
+AF_LLM_BASE_URL=https://ai-gateway.vercel.sh/v1
+AI_GATEWAY_API_KEY=<your-key>
+```
+
+…and the business config (skippable until you onboard a real company):
+
+```
+AF_COMPANY_SLUG=<slug>                  # empty → fictional company_template
+AF_CTA_BASE_URL=https://yourcompany.com/offer
+AF_CTA_LABEL=Your CTA Label
+AF_OFFER_DESCRIPTION=One paragraph on the primary offer.
+```
+
+**3. Verify wiring**: `uv run foundation validate` — must exit green.
+
+**4. Onboard the business** (once): intake flow → approve GATE-0 in the admin
+console → set `AF_COMPANY_SLUG` + CTA config (see Quick start).
+
+**5. Strategy** (once, then quarterly): build flow → approve GATE-1.
+
+**6. Engine**: weekly cron, dry-run receipts first — then the
+[publishing go-live checklist](#publishing-go-live-checklist).
+
+Human approvals always happen in `uv run foundation serve-admin`
+(http://127.0.0.1:8600) — GATE-0 pack facts, GATE-1 strategy, GATE-2 publish.
+
+## One-shot setup prompt (for coding agents)
+
+Paste this into a coding agent (Claude Code, Codex, OpenCode…) with this repo
+as the working directory:
+
+```text
+Set up the agent-marketing-engine in this repo. Follow AGENTS.md rules strictly.
+
+1. Run `uv sync`, then copy .env.example to .env.
+2. Ask me for: my LLM provider + key, my website URL, my primary offer
+   (CTA label + URL), and my marketing goals. Fill .env accordingly
+   (AF_LLM_MODEL/AF_LLM_BASE_URL/key, AF_CTA_BASE_URL, AF_CTA_LABEL,
+   AF_OFFER_DESCRIPTION). Never print or commit secrets.
+3. Run `uv run foundation validate` — fix every reported problem until green.
+4. Run `uv run pytest` — all tests must pass.
+5. Onboard my business: run
+   `uv run foundation run-flow flows/intake_flow.py --inputs '{"website_url":
+   "<my site>", "company_slug": "<slug-from-my-domain>"}'`
+   Then tell me to open `uv run foundation serve-admin` and approve GATE-0
+   (company pack facts). WAIT for my confirmation that I approved.
+6. After approval: set AF_COMPANY_SLUG=<slug> in .env, write my goals into
+   data/companies/<slug>/goals.md (show me the file and let me edit it),
+   re-run `uv run foundation validate`.
+7. Run `uv run foundation run-flow flows/build_flow.py` to produce the market
+   brief + strategy. Tell me to approve GATE-1 in the admin console. WAIT.
+8. Run `uv run foundation run-flow flows/engine_flow.py` — the first content
+   cycle in dry-run mode (nothing publishes; receipts only).
+9. Finish with a report: where the pack lives, how to read receipts
+   (`uv run foundation serve-admin`), the weekly cron command, and which
+   flags to flip only when I trust the output (AF_PUBLISH_DRY_RUN,
+   AF_AUTO_PUBLISH).
+Do not skip any gate approval; gates are human decisions.
+```
 
 ## Quick start
 
