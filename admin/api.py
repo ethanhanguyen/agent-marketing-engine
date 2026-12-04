@@ -74,7 +74,7 @@ def _spawn(kind: str, path: str, inputs: dict[str, Any]) -> dict[str, Any]:
     log_path = _REPO_ROOT / "data" / f"kickoff-{kind}-{stamp}.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("ab") as handle:
-        subprocess.Popen(  # noqa: S603 - argv list, validated path, loopback-only API
+        subprocess.Popen(
             command, cwd=_REPO_ROOT, stdout=handle, stderr=handle,
             start_new_session=True,
         )

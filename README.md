@@ -1,5 +1,7 @@
 # agent-marketing-engine
 
+[![CI](https://github.com/ethanhanguyen/agent-marketing-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/ethanhanguyen/agent-marketing-engine/actions/workflows/ci.yml)
+
 An agentic **marketing engine** for any business — the full loop:
 **market intelligence → strategy → human approval → weekly content calendar →
 production with review → dry-run-first publishing → performance analytics →
