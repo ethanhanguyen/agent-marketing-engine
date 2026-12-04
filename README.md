@@ -30,6 +30,8 @@ flows/intake_flow.py  (once per business)
 
 Set `AF_COMPANY_SLUG=<slug>` and the entire engine runs that business.
 
+![the human approval gate: request → pending queue → decision, via the admin API](admin-gate.gif)
+
 ## The pipeline (after onboarding)
 
 ```
